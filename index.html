@@ -1,1 +1,373 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Christmas Tree</title><style>body{margin:0;background:#04140d;overflow:hidden}canvas{display:block}</style></head><body><canvas id="c"></canvas><script>const x=c.getContext('2d');let W,H;function rs(){W=c.width=innerWidth;H=c.height=innerHeight}rs();onresize=rs;const P=Array.from({length:3800},(_,i)=>{const t=i/3800,a=t*Math.PI*18,r=t*Math.min(W,H)*.32;return{t,a,r,s:Math.random()*2+0.6,h:120+Math.random()*40}});function draw(ts){x.fillStyle='#04140d';x.fillRect(0,0,W,H);for(const p of P){const px=W/2+Math.cos(p.a+ts/2000)*p.r,py=H*.08+p.t*H*.78;x.fillStyle=`hsl(${p.h},80%,${45+Math.sin(ts/300+p.a)*15}%)`;x.beginPath();x.arc(px,py,p.s,0,7);x.fill()}x.fillStyle='#ffd54a';x.font='40px serif';x.textAlign='center';x.fillText('★',W/2,H*.08);requestAnimationFrame(draw)}requestAnimationFrame(draw)</script></body></html>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>粒子圣诞树 · Particle Christmas Tree</title>
+<meta name="description" content="Decorate a particle Christmas tree, hang wish stars, and control the wind. Progress saved in your browser.">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#04140d;font-family:-apple-system,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;color:#eaf6ee}
+#c{position:fixed;inset:0;display:block;touch-action:none}
+.top{position:fixed;top:0;left:0;right:0;padding:calc(12px + env(safe-area-inset-top)) 16px 8px;display:flex;align-items:flex-start;pointer-events:none;z-index:5}
+.top h1{margin:0;font-size:20px;text-shadow:0 2px 12px #000}
+.top p{margin:3px 0 0;font-size:12.5px;color:#bfe3cc;text-shadow:0 1px 8px #000}
+.lang{margin-left:auto;pointer-events:auto;border:1px solid #ffffff33;background:#0a2a1acc;color:#ffe9a8;border-radius:999px;padding:7px 14px;font-size:13px;font-weight:700;cursor:pointer;backdrop-filter:blur(6px)}
+.panel{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom));width:min(680px,calc(100vw - 16px));background:rgba(6,32,20,.82);border:1px solid #ffffff22;border-radius:20px;padding:12px 14px;backdrop-filter:blur(10px);z-index:5;box-shadow:0 10px 36px rgba(0,0,0,.45)}
+.palette{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.palette::-webkit-scrollbar{display:none}
+.orn{flex:none;width:58px;padding:8px 0 6px;text-align:center;border:1.5px solid #ffffff22;border-radius:14px;background:#ffffff0d;cursor:pointer;color:#eaf6ee}
+.orn .ic{font-size:24px;display:block;line-height:1.15}
+.orn span{font-size:11px;color:#bfe3cc}
+.orn.sel{border-color:#ffd54a;background:#ffd54a26;box-shadow:0 0 0 1px #ffd54a inset}
+.orn:active{transform:scale(.94)}
+.controls{display:flex;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap}
+.wind{flex:1;min-width:170px;display:flex;align-items:center;gap:8px;font-size:13px;color:#bfe3cc}
+input[type=range]{flex:1;accent-color:#ffd54a;height:28px}
+.btn{border:1px solid #ffffff2e;background:#ffffff14;color:#fff;border-radius:999px;padding:9px 15px;font-size:13.5px;font-weight:700;cursor:pointer}
+.btn:active{transform:scale(.95)}
+.btn.gold{background:linear-gradient(145deg,#ffd54a,#e8a91c);color:#4a2f00;border:0}
+.btn.on{border-color:#ffd54a;color:#ffd54a}
+.hintline{font-size:12px;color:#9fc9ae;margin-top:8px;text-align:center}
+/* wish modal */
+#modal{position:fixed;inset:0;background:rgba(2,12,7,.66);display:none;place-items:center;z-index:20;padding:20px}
+#modal.show{display:grid}
+.mcard{background:#0a2a1a;border:1px solid #ffd54a55;border-radius:22px;padding:24px 22px;width:min(360px,100%);text-align:center;animation:pop .4s cubic-bezier(.2,1.6,.4,1);box-shadow:0 18px 50px rgba(0,0,0,.5)}
+@keyframes pop{from{transform:scale(.7);opacity:0}to{transform:scale(1);opacity:1}}
+.mcard .star{font-size:54px;display:block;filter:drop-shadow(0 0 18px #ffd54a)}
+.mcard h3{margin:8px 0 4px;font-size:18px}
+.mcard p{color:#bfe3cc;font-size:13px;margin:0 0 14px;line-height:1.6}
+.mcard textarea{width:100%;min-height:76px;resize:none;border:1.5px solid #ffffff2e;border-radius:14px;background:#04140d;color:#fff;font-size:16px;padding:12px;outline:none;font-family:inherit}
+.mcard textarea:focus{border-color:#ffd54a}
+.mrow{display:flex;gap:10px;margin-top:14px}
+.mrow .btn{flex:1;padding:12px}
+#wishViewText{font-size:17px;line-height:1.7;color:#fff8dd;word-break:break-word}
+/* wish list */
+#wishList{position:fixed;top:calc(64px + env(safe-area-inset-top));right:12px;z-index:5;display:flex;flex-direction:column;gap:6px;max-width:46vw}
+.wishchip{background:rgba(6,32,20,.78);border:1px solid #ffd54a44;color:#ffe9a8;border-radius:999px;padding:6px 12px;font-size:12.5px;cursor:pointer;backdrop-filter:blur(6px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#toast{position:fixed;left:50%;top:calc(70px + env(safe-area-inset-top));transform:translate(-50%,-16px);background:#ffd54a;color:#4a2f00;font-weight:700;padding:10px 18px;border-radius:999px;font-size:14px;z-index:30;opacity:0;transition:.3s;pointer-events:none;max-width:92vw;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+@media(max-width:420px){.top h1{font-size:17px}.orn{width:52px}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div class="top">
+  <div><h1 id="title">🎄 粒子圣诞树</h1><p id="subtitle">点一下树，把装饰挂上去；写颗许愿星，愿望会发光。</p></div>
+  <button class="lang" id="langBtn">EN</button>
+</div>
+
+<div id="wishList"></div>
+<div id="toast"></div>
+
+<div class="panel">
+  <div class="palette" id="palette"></div>
+  <div class="controls">
+    <label class="wind">🌬️ <span id="windLabel">风力</span>
+      <input type="range" id="wind" min="-100" max="100" value="18">
+      <span id="windVal"></span>
+    </label>
+    <button class="btn gold" id="wishBtn">⭐ 许愿星</button>
+    <button class="btn" id="musicBtn">🎵</button>
+    <button class="btn" id="clearBtn">🧹</button>
+  </div>
+  <div class="hintline" id="hintline"></div>
+</div>
+
+<div id="modal"><div class="mcard">
+  <span class="star">⭐</span>
+  <h3 id="modalTitle"></h3>
+  <p id="modalDesc"></p>
+  <textarea id="wishInput" maxlength="80"></textarea>
+  <div id="wishViewText" style="display:none"></div>
+  <div class="mrow">
+    <button class="btn" id="modalCancel"></button>
+    <button class="btn gold" id="modalOk"></button>
+  </div>
+</div></div>
+
+<script>
+"use strict";
+/* ---------------- i18n ---------------- */
+const I18N={
+  zh:{title:"🎄 粒子圣诞树",subtitle:"点一下树，把装饰挂上去；写颗许愿星，愿望会发光。",wind:"风力",
+    wishBtn:"⭐ 许愿星",hint:(n,w)=>"已挂 "+n+" 个装饰 · "+w+" 颗许愿星（点星星可看愿望）· 进度自动保存",
+    orns:{ball:"彩球",star:"小星",gift:"礼物",bell:"铃铛",candy:"拐杖糖",light:"彩灯",snow:"雪花",heart:"爱心"},
+    wishTitle:"写下你的愿望",wishDesc:"它会变成一颗发光的星星，挂在树上。",wishPh:"比如：明年去看海 🌊",
+    hang:"挂上树 ⭐",cancel:"取消",close:"关闭",delWish:"摘下这颗星",
+    hung:"愿望已挂上树，愿它成真 ⭐",needWish:"先写一句愿望吧",placed:"挂好了！",
+    cleared:"装饰和愿望都收起来啦",confirmClear:"把全部装饰和许愿星都摘下来吗？",
+    offTree:"点在树上才能挂哦 🎄",calm:"无风",breeze:"微风",gale:"大风"},
+  en:{title:"🎄 Particle Christmas Tree",subtitle:"Tap the tree to hang ornaments; write a wish star and watch it glow.",wind:"Wind",
+    wishBtn:"⭐ Wish star",hint:(n,w)=>n+" ornaments · "+w+" wish stars (tap a star to read it) · auto-saved",
+    orns:{ball:"Bauble",star:"Star",gift:"Gift",bell:"Bell",candy:"Candy",light:"Light",snow:"Snow",heart:"Heart"},
+    wishTitle:"Make a wish",wishDesc:"It becomes a glowing star on the tree.",wishPh:"e.g. See the ocean next year 🌊",
+    hang:"Hang it ⭐",cancel:"Cancel",close:"Close",delWish:"Take it down",
+    hung:"Your wish is on the tree ⭐",needWish:"Write a wish first",placed:"Hung!",
+    cleared:"All cleared",confirmClear:"Take down every ornament and wish star?",
+    offTree:"Tap on the tree to hang it 🎄",calm:"Calm",breeze:"Breeze",gale:"Gale"}
+};
+const ORNAMENTS=[
+  {id:"ball", glyph:"🔴"},{id:"star", glyph:"⭐"},{id:"gift", glyph:"🎁"},
+  {id:"bell", glyph:"🔔"},{id:"candy",glyph:"🍬"},{id:"light",glyph:"💡"},
+  {id:"snow", glyph:"❄️"},{id:"heart",glyph:"❤️"}
+];
+const BALL_COLORS=["🔴","🟠","🟡","🟢","🔵","🟣"];
+
+/* ---------------- state (localStorage) ---------------- */
+const KEY="christmas_tree_v2";
+let state=load();
+function load(){
+  try{ const s=JSON.parse(localStorage.getItem(KEY));
+    if(s&&Array.isArray(s.ornaments)&&Array.isArray(s.wishes)) return s; }catch(e){}
+  return {ornaments:[],wishes:[],wind:18,lang:"zh"};
+}
+function save(){ localStorage.setItem(KEY,JSON.stringify(state)); }
+let lang=state.lang==="en"?"en":"zh";
+let picked="ball";
+
+/* ---------------- canvas / tree geometry ---------------- */
+const cv=document.getElementById("c"), ctx=cv.getContext("2d");
+let W,H,DPR;
+function resize(){
+  DPR=Math.min(2,window.devicePixelRatio||1);
+  W=window.innerWidth; H=window.innerHeight;
+  cv.width=W*DPR; cv.height=H*DPR; cv.style.width=W+"px"; cv.style.height=H+"px";
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+}
+resize(); window.addEventListener("resize",resize);
+// Tree occupies a cone; positions stored normalized: u in [-1,1] across, v in [0,1] top->bottom
+function treeGeom(){
+  const panelH=190;
+  const top=H*0.10, bottom=Math.max(top+220,H-panelH);
+  const maxR=Math.min(W*0.40,(bottom-top)*0.42);
+  return {cx:W/2,top,bottom,maxR};
+}
+function toPx(u,v){ const g=treeGeom(); return {x:g.cx+u*v*g.maxR, y:g.top+v*(g.bottom-g.top)}; }
+function fromPx(x,y){
+  const g=treeGeom(); const v=(y-g.top)/(g.bottom-g.top);
+  if(v<0.02||v>1) return null;
+  const u=(x-g.cx)/(v*g.maxR);
+  if(Math.abs(u)>1) return null;
+  return {u,v};
+}
+
+/* ---------------- particles & snow ---------------- */
+const N=2600;
+const P=Array.from({length:N},(_,i)=>{
+  const t=Math.pow(Math.random(),0.8);
+  return {t, a:Math.random()*Math.PI*2, speed:0.25+Math.random()*0.5,
+          s:0.7+Math.random()*1.9, hue:118+Math.random()*42, ph:Math.random()*Math.PI*2};
+});
+const SNOW=Array.from({length:170},()=>({
+  x:Math.random(), y:Math.random(), r:0.8+Math.random()*2.2,
+  fall:0.25+Math.random()*0.7, ph:Math.random()*Math.PI*2
+}));
+let wind=state.wind; // -100..100
+let bursts=[]; // sparkle bursts when hanging something
+
+function draw(ts){
+  const t=ts/1000, g=treeGeom(), w=wind/100;
+  // background
+  const bg=ctx.createRadialGradient(g.cx,g.top+80,40,g.cx,H*0.55,Math.max(W,H));
+  bg.addColorStop(0,"#0b3d26"); bg.addColorStop(0.55,"#06231a"); bg.addColorStop(1,"#03120b");
+  ctx.fillStyle=bg; ctx.fillRect(0,0,W,H);
+  // moon
+  ctx.save(); ctx.shadowColor="#ffeec2"; ctx.shadowBlur=36;
+  ctx.fillStyle="#fdf3d0"; ctx.beginPath(); ctx.arc(W*0.86,H*0.11,24,0,7); ctx.fill(); ctx.restore();
+  // ground glow
+  ctx.save(); ctx.fillStyle="rgba(255,213,74,.10)";
+  ctx.beginPath(); ctx.ellipse(g.cx,g.bottom+16,g.maxR*1.25,26,0,0,7); ctx.fill(); ctx.restore();
+  // trunk
+  ctx.fillStyle="#5a3a1e";
+  ctx.fillRect(g.cx-11,g.bottom-4,22,34);
+  // garland spiral (golden thread)
+  ctx.save(); ctx.strokeStyle="rgba(255,213,74,.5)"; ctx.lineWidth=1.6; ctx.beginPath();
+  for(let i=0;i<=220;i++){
+    const v=i/220, a=v*Math.PI*10+t*0.55, r=v*g.maxR*0.97;
+    const x=g.cx+Math.cos(a)*r+Math.sin(t*1.3+v*5)*w*10*v, y=g.top+v*(g.bottom-g.top);
+    i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
+  }
+  ctx.stroke(); ctx.restore();
+  // tree particles (rotating cone, wind bends the whole tree)
+  for(const p of P){
+    const a=p.a+t*p.speed;
+    const depth=(Math.cos(a)+1)/2; // 1 = front
+    const sway=Math.sin(t*1.4+p.t*4.5)*w*26*p.t + w*30*p.t*p.t;
+    const x=g.cx+Math.sin(a)*p.t*g.maxR+sway;
+    const y=g.top+p.t*(g.bottom-g.top);
+    const tw=0.55+0.45*Math.sin(t*2.2+p.ph);
+    const light=20+depth*34+tw*12;
+    ctx.fillStyle=`hsla(${p.hue},72%,${light}%,${0.35+depth*0.65})`;
+    ctx.beginPath(); ctx.arc(x,y,p.s*(0.6+depth*0.8),0,7); ctx.fill();
+  }
+  // hanging ornaments (sway with wind)
+  ctx.textAlign="center"; ctx.textBaseline="middle";
+  for(const o of state.ornaments){
+    const base=toPx(o.u,o.v);
+    const sway=Math.sin(t*2+o.ph)* (3+Math.abs(w)*16) + w*22*o.v;
+    const x=base.x+sway, y=base.y+Math.cos(t*1.7+o.ph)*2.5;
+    ctx.strokeStyle="rgba(255,255,255,.35)"; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(base.x,base.y-16); ctx.lineTo(x,y-11); ctx.stroke();
+    ctx.save(); ctx.shadowColor="rgba(255,220,120,.9)"; ctx.shadowBlur=10;
+    ctx.font="25px serif"; ctx.fillText(o.glyph,x,y); ctx.restore();
+  }
+  // wish stars (glowing, pulsing)
+  for(const s of state.wishes){
+    const base=toPx(s.u,s.v);
+    const sway=Math.sin(t*1.6+s.ph)*(2+Math.abs(w)*10)+w*18*s.v;
+    const x=base.x+sway, y=base.y, pulse=1+Math.sin(t*3+s.ph)*0.16;
+    ctx.save(); ctx.shadowColor="#ffd54a"; ctx.shadowBlur=26*pulse;
+    ctx.font=(30*pulse)+"px serif"; ctx.fillText("⭐",x,y); ctx.restore();
+    s._x=x; s._y=y;
+  }
+  // top star
+  ctx.save(); ctx.shadowColor="#ffd54a"; ctx.shadowBlur=34+Math.sin(t*2.4)*10;
+  ctx.font="46px serif"; ctx.fillText("★",g.cx+Math.sin(t*1.4)*w*4,g.top-16); ctx.restore();
+  // sparkle bursts
+  bursts=bursts.filter(b=>ts-b.born<750);
+  for(const b of bursts){
+    const k=(ts-b.born)/750;
+    for(let i=0;i<14;i++){
+      const a=i/14*Math.PI*2+b.seed, d=k*52;
+      ctx.fillStyle=`rgba(255,224,130,${1-k})`;
+      ctx.beginPath(); ctx.arc(b.x+Math.cos(a)*d,b.y+Math.sin(a)*d-k*18,2.4*(1-k)+0.6,0,7); ctx.fill();
+    }
+  }
+  // snow (wind pushes it sideways)
+  ctx.fillStyle="rgba(255,255,255,.88)";
+  for(const s of SNOW){
+    s.y+=s.fall/H*1.6; s.x+=(w*1.5+Math.sin(t+s.ph)*0.25)/W*1.6;
+    if(s.y>1){s.y=-0.01;s.x=Math.random();}
+    if(s.x>1.02)s.x=-0.02; if(s.x<-0.02)s.x=1.02;
+    ctx.beginPath(); ctx.arc(s.x*W,s.y*H,s.r,0,7); ctx.fill();
+  }
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+
+/* ---------------- UI ---------------- */
+const $=id=>document.getElementById(id);
+let toastTimer;
+function toast(msg){ const el=$("toast"); el.textContent=msg; el.classList.add("show");
+  clearTimeout(toastTimer); toastTimer=setTimeout(()=>el.classList.remove("show"),2000); }
+
+function renderUI(){
+  const t=I18N[lang];
+  document.documentElement.lang=lang==="zh"?"zh-CN":"en";
+  $("title").textContent=t.title; $("subtitle").textContent=t.subtitle;
+  $("windLabel").textContent=t.wind; $("wishBtn").textContent=t.wishBtn;
+  $("langBtn").textContent=lang==="zh"?"EN":"中文";
+  $("hintline").textContent=t.hint(state.ornaments.length,state.wishes.length);
+  $("palette").innerHTML=ORNAMENTS.map(o=>
+    `<button class="orn${o.id===picked?" sel":""}" data-orn="${o.id}"><span class="ic">${o.glyph}</span><span>${t.orns[o.id]}</span></button>`).join("");
+  document.querySelectorAll("[data-orn]").forEach(el=>el.onclick=()=>{ picked=el.dataset.orn; renderUI(); });
+  const aw=Math.abs(wind);
+  $("windVal").textContent=(wind===0?"":wind>0?"→ ":"← ")+(aw<8?t.calm:aw<55?t.breeze:t.gale);
+  $("wishList").innerHTML=state.wishes.slice(-5).map((s,i)=>
+    `<button class="wishchip" data-wish="${state.wishes.length-Math.min(5,state.wishes.length)+i}">⭐ ${escapeHtml(s.text)}</button>`).join("");
+  document.querySelectorAll("[data-wish]").forEach(el=>el.onclick=()=>openWishView(+el.dataset.wish));
+}
+function escapeHtml(s){ return s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+
+$("wind").value=wind;
+$("wind").addEventListener("input",e=>{ wind=+e.target.value; state.wind=wind; save(); renderUI(); });
+$("langBtn").onclick=()=>{ lang=lang==="zh"?"en":"zh"; state.lang=lang; save(); renderUI(); };
+$("clearBtn").onclick=()=>{
+  if(!state.ornaments.length&&!state.wishes.length) return;
+  if(!confirm(I18N[lang].confirmClear)) return;
+  state.ornaments=[]; state.wishes=[]; save(); renderUI(); toast(I18N[lang].cleared);
+};
+
+/* tap tree: read wish star first, else hang ornament */
+cv.addEventListener("pointerdown",e=>{
+  const x=e.clientX,y=e.clientY;
+  for(let i=state.wishes.length-1;i>=0;i--){
+    const s=state.wishes[i];
+    if(s._x!==undefined && Math.hypot(x-s._x,y-s._y)<30){ openWishView(i); return; }
+  }
+  const pos=fromPx(x,y);
+  if(!pos){ toast(I18N[lang].offTree); return; }
+  const orn=ORNAMENTS.find(o=>o.id===picked);
+  const glyph=picked==="ball"?BALL_COLORS[Math.floor(Math.random()*BALL_COLORS.length)]:orn.glyph;
+  state.ornaments.push({u:pos.u,v:pos.v,glyph,ph:Math.random()*Math.PI*2});
+  if(state.ornaments.length>220) state.ornaments.shift();
+  save(); bursts.push({x,y,born:performance.now(),seed:Math.random()*6});
+  if(navigator.vibrate) navigator.vibrate(25);
+  renderUI();
+});
+
+/* ---------------- wish modal ---------------- */
+let modalMode="new", modalIndex=-1;
+function openModal(){
+  const t=I18N[lang];
+  $("modalCancel").textContent=modalMode==="new"?t.cancel:t.delWish;
+  $("modalOk").textContent=modalMode==="new"?t.hang:t.close;
+  $("wishInput").style.display=modalMode==="new"?"block":"none";
+  $("wishViewText").style.display=modalMode==="new"?"none":"block";
+  $("modal").classList.add("show");
+  if(modalMode==="new") setTimeout(()=>$("wishInput").focus(),80);
+}
+$("wishBtn").onclick=()=>{
+  const t=I18N[lang]; modalMode="new";
+  $("modalTitle").textContent=t.wishTitle; $("modalDesc").textContent=t.wishDesc;
+  $("wishInput").value=""; $("wishInput").placeholder=t.wishPh;
+  openModal();
+};
+function openWishView(i){
+  const s=state.wishes[i]; if(!s) return;
+  modalMode="view"; modalIndex=i;
+  $("modalTitle").textContent="⭐"; $("modalDesc").textContent="";
+  $("wishViewText").textContent=s.text;
+  openModal();
+}
+$("modalCancel").onclick=()=>{
+  if(modalMode==="view"&&modalIndex>=0){
+    state.wishes.splice(modalIndex,1); save(); renderUI();
+  }
+  $("modal").classList.remove("show");
+};
+$("modalOk").onclick=()=>{
+  if(modalMode==="new"){
+    const text=$("wishInput").value.trim();
+    if(!text){ toast(I18N[lang].needWish); return; }
+    const v=0.18+Math.random()*0.68, u=(Math.random()*2-1)*0.72;
+    state.wishes.push({u,v,text,ph:Math.random()*Math.PI*2});
+    save(); renderUI();
+    const p=toPx(u,v); bursts.push({x:p.x,y:p.y,born:performance.now(),seed:Math.random()*6});
+    toast(I18N[lang].hung);
+    if(navigator.vibrate) navigator.vibrate([40,30,40]);
+  }
+  $("modal").classList.remove("show");
+};
+$("modal").addEventListener("click",e=>{ if(e.target.id==="modal") $("modal").classList.remove("show"); });
+
+/* ---------------- jingle (WebAudio, no files) ---------------- */
+let audio=null, musicOn=false, musicTimer=null;
+const NOTES=[659,659,659,659,659,659,659,784,523,587,659,698,698,698,698,659,659,659,659,587,587,659,587,784];
+function playJingle(){
+  if(!audio) audio=new (window.AudioContext||window.webkitAudioContext)();
+  if(audio.state==="suspended") audio.resume();
+  let i=0;
+  const step=()=>{
+    if(!musicOn) return;
+    const o=audio.createOscillator(), g=audio.createGain(), now=audio.currentTime;
+    o.type="triangle"; o.frequency.value=NOTES[i%NOTES.length];
+    g.gain.setValueAtTime(0.16,now); g.gain.exponentialRampToValueAtTime(0.001,now+0.42);
+    o.connect(g).connect(audio.destination); o.start(now); o.stop(now+0.45);
+    i++; musicTimer=setTimeout(step, i%NOTES.length===0?900:330);
+  };
+  step();
+}
+$("musicBtn").onclick=()=>{
+  musicOn=!musicOn;
+  $("musicBtn").classList.toggle("on",musicOn);
+  $("musicBtn").textContent=musicOn?"🔊":"🎵";
+  if(musicOn) playJingle(); else clearTimeout(musicTimer);
+};
+
+renderUI();
+</script>
+</body>
+</html>
